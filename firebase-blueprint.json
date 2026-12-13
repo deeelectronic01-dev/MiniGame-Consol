@@ -1,0 +1,357 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Akun administrator terverifikasi pada portal Admin Cloud MiniGame Consol By DEE.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["DEE · Super Admin", "Ops · Billing & Finance", "Tech · SDK Reviewer"],
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "ManagedAdminUser": {
+      "title": "ManagedAdminUser",
+      "description": "Daftar admin terkelola beserta kontrol hak akses granular pada portal Admin Cloud.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": {
+          "type": "string",
+          "enum": ["DEE · Super Admin", "Ops · Billing & Finance", "Tech · SDK Reviewer"],
+          "maxLength": 40
+        },
+        "isOwner": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "permissions": { "type": "object" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "title",
+        "role",
+        "isOwner",
+        "active",
+        "permissions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantApp": {
+      "title": "TenantApp",
+      "description": "Aplikasi penyewa (tenant) yang terhubung ke MiniGame Consol By DEE.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "company": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "appId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "embedKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "packagePlan": {
+          "type": "string",
+          "enum": ["Starter", "Growth", "Enterprise", "Rev-Share"],
+          "maxLength": 24
+        },
+        "monthlyFeeIdr": { "type": "number" },
+        "revSharePct": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Masa Tenggang", "Suspended"],
+          "maxLength": 24
+        },
+        "domain": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "packageName": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "callbackUrl": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "expiresAt": { "type": "string", "maxLength": 20 },
+        "allowedGames": { "type": "array" },
+        "activeUsers": { "type": "number" },
+        "totalSessions": { "type": "number" },
+        "totalCoinsVolume": { "type": "number" },
+        "monthlyRevenueIdr": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "company",
+        "appId",
+        "embedKey",
+        "packagePlan",
+        "monthlyFeeIdr",
+        "revSharePct",
+        "status",
+        "domain",
+        "packageName",
+        "callbackUrl",
+        "expiresAt",
+        "allowedGames",
+        "activeUsers",
+        "totalSessions",
+        "totalCoinsVolume",
+        "monthlyRevenueIdr",
+        "updatedAt"
+      ]
+    },
+    "PartnerApplication": {
+      "title": "PartnerApplication",
+      "description": "Pengajuan pendaftaran mitra developer calon penyewa konsol.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "company": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "contactPerson": { "type": "string", "maxLength": 100 },
+        "packageName": { "type": "string", "maxLength": 160 },
+        "domain": { "type": "string", "maxLength": 160 },
+        "callbackUrl": { "type": "string", "maxLength": 300 },
+        "requestedPlan": {
+          "type": "string",
+          "enum": ["Starter", "Growth", "Enterprise", "Rev-Share"],
+          "maxLength": 24
+        },
+        "requestedRevSharePct": { "type": "number" },
+        "selectedGames": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": {
+          "type": "string",
+          "enum": ["Menunggu Review", "Disetujui", "Ditolak"],
+          "maxLength": 24
+        },
+        "submittedAt": { "type": "string", "maxLength": 40 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "issuedAppId": { "type": "string", "maxLength": 64 },
+        "issuedEmbedKey": { "type": "string", "maxLength": 64 },
+        "issuedTenantId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "appName",
+        "company",
+        "email",
+        "contactPerson",
+        "packageName",
+        "domain",
+        "callbackUrl",
+        "requestedPlan",
+        "requestedRevSharePct",
+        "selectedGames",
+        "notes",
+        "status",
+        "submittedAt",
+        "submittedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GlobalGameStats": {
+      "title": "GlobalGameStats",
+      "description": "Statistik global dan status aktif/nonaktif masing-masing dari 16 mini game.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "enabled": { "type": "boolean" },
+        "totalPlays": { "type": "number" },
+        "avgDurationSec": { "type": "number" },
+        "totalCoinsVolume": { "type": "number" },
+        "conversionRatePct": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "enabled",
+        "totalPlays",
+        "avgDurationSec",
+        "totalCoinsVolume",
+        "conversionRatePct",
+        "updatedAt"
+      ]
+    },
+    "TenantInvoice": {
+      "title": "TenantInvoice",
+      "description": "Tagihan langganan dan bagi hasil penyewa.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invoiceNumber": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "tenantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tenantName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "period": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "plan": {
+          "type": "string",
+          "enum": ["Starter", "Growth", "Enterprise", "Rev-Share"],
+          "maxLength": 24
+        },
+        "subscriptionFeeIdr": { "type": "number" },
+        "revShareIdr": { "type": "number" },
+        "totalIdr": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Lunas", "Menunggu", "Jatuh Tempo"],
+          "maxLength": 24
+        },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "paidAt": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "invoiceNumber",
+        "tenantId",
+        "tenantName",
+        "period",
+        "plan",
+        "subscriptionFeeIdr",
+        "revShareIdr",
+        "totalIdr",
+        "status",
+        "dueDate",
+        "updatedAt"
+      ]
+    },
+    "AdminLiveEvent": {
+      "title": "AdminLiveEvent",
+      "description": "Log event aktivitas SDK dan operasional admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\.\\-]+$"
+        },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "gameSlug": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "gameTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "GAME_STARTED",
+            "SCORE_CHANGED",
+            "GAME_OVER",
+            "BALANCE_CHANGED",
+            "AD_REQUESTED",
+            "SUBSCRIPTION_EVENT"
+          ],
+          "maxLength": 32
+        },
+        "detail": { "type": "string", "maxLength": 240 },
+        "valueLabel": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "tenantId",
+        "tenantName",
+        "appId",
+        "gameSlug",
+        "gameTitle",
+        "eventType",
+        "detail",
+        "valueLabel",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Daftar admin terotorisasi yang memiliki akses manajemen penuh pada portal Admin Cloud."
+    },
+    "/admin_users/{adminId}": {
+      "schema": { "$ref": "#/entities/ManagedAdminUser" },
+      "description": "Daftar operator admin beserta pengaturan kontrol hak akses granular masing-masing."
+    },
+    "/tenants/{tenantId}": {
+      "schema": { "$ref": "#/entities/TenantApp" },
+      "description": "Koleksi aplikasi penyewa aktif, suspended, dan konfigurasi SDK embed."
+    },
+    "/partner_applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/PartnerApplication" },
+      "description": "Koleksi pengajuan pendaftaran mitra baru dan status review admin."
+    },
+    "/games/{gameSlug}": {
+      "schema": { "$ref": "#/entities/GlobalGameStats" },
+      "description": "Status dan metrik global untuk 16 mini game pada MiniGame Consol By DEE."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/TenantInvoice" },
+      "description": "Tagihan langganan dan bagi hasil per penyewa."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/AdminLiveEvent" },
+      "description": "Audit log event real-time dari SDK dan aksi administrator."
+    }
+  }
+}

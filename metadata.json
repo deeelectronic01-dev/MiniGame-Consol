@@ -1,0 +1,6 @@
+{
+  "name": "MiniGame Consol By DEE",
+  "description": "Platform konsol mini game kasual modern dengan 10+ game interaktif, sistem SDK & Embed iframe untuk pengembang, dan panel monetisasi mitra.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

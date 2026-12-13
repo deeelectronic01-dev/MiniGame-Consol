@@ -1,0 +1,409 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // GLOBAL PRIMITIVES & RBAC HELPERS
+    // =========================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'dee.electronic01@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEventId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\.\\-]+$');
+    }
+
+    function isValidPlan(plan) {
+      return plan in ['Starter', 'Growth', 'Enterprise', 'Rev-Share'];
+    }
+
+    function isValidGameSlugList(listVal) {
+      return listVal is list
+        && listVal.size() <= 64
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 2 && listVal[0].size() <= 64));
+    }
+
+    // =========================================================
+    // VALIDATION BLUEPRINTS (ANTI-UPDATE-GAP)
+    // =========================================================
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role in ['DEE · Super Admin', 'Ops · Billing & Finance', 'Tech · SDK Reviewer']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminPermissions(perms) {
+      return perms is map
+        && perms.keys().hasAll([
+          'manageTenants', 'manageOnboarding', 'manageGames',
+          'manageBilling', 'accessSdkExport', 'manageSystem'
+        ])
+        && perms.keys().hasOnly([
+          'manageTenants', 'manageOnboarding', 'manageGames',
+          'manageBilling', 'accessSdkExport', 'manageSystem'
+        ])
+        && perms.manageTenants is bool
+        && perms.manageOnboarding is bool
+        && perms.manageGames is bool
+        && perms.manageBilling is bool
+        && perms.accessSdkExport is bool
+        && perms.manageSystem is bool;
+    }
+
+    function isValidManagedAdminUser(data, adminId) {
+      return data.keys().hasAll([
+          'id', 'name', 'email', 'title', 'role', 'isOwner',
+          'active', 'permissions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'email', 'title', 'role', 'isOwner',
+          'active', 'permissions', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == adminId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.role in ['DEE · Super Admin', 'Ops · Billing & Finance', 'Tech · SDK Reviewer']
+        && data.isOwner is bool
+        && data.active is bool
+        && isValidAdminPermissions(data.permissions)
+        && data.createdAt is string && data.createdAt.size() >= 4 && data.createdAt.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTenantApp(data, tenantId) {
+      return data.keys().hasAll([
+          'id', 'name', 'company', 'appId', 'embedKey', 'packagePlan',
+          'monthlyFeeIdr', 'revSharePct', 'status', 'domain', 'packageName',
+          'callbackUrl', 'expiresAt', 'allowedGames', 'activeUsers',
+          'totalSessions', 'totalCoinsVolume', 'monthlyRevenueIdr', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'company', 'appId', 'embedKey', 'packagePlan',
+          'monthlyFeeIdr', 'revSharePct', 'status', 'domain', 'packageName',
+          'callbackUrl', 'expiresAt', 'allowedGames', 'activeUsers',
+          'totalSessions', 'totalCoinsVolume', 'monthlyRevenueIdr', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == tenantId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.company is string && data.company.size() >= 2 && data.company.size() <= 140
+        && data.appId is string && data.appId.size() >= 3 && data.appId.size() <= 64 && data.appId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.embedKey is string && data.embedKey.size() >= 8 && data.embedKey.size() <= 64 && data.embedKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidPlan(data.packagePlan)
+        && data.monthlyFeeIdr is number && data.monthlyFeeIdr >= 0
+        && data.revSharePct is number && data.revSharePct >= 0 && data.revSharePct <= 100
+        && data.status in ['Aktif', 'Masa Tenggang', 'Suspended']
+        && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 160
+        && data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 160
+        && data.callbackUrl is string && data.callbackUrl.size() >= 8 && data.callbackUrl.size() <= 300
+        && data.expiresAt is string && data.expiresAt.size() >= 4 && data.expiresAt.size() <= 20
+        && isValidGameSlugList(data.allowedGames)
+        && data.activeUsers is number && data.activeUsers >= 0
+        && data.totalSessions is number && data.totalSessions >= 0
+        && data.totalCoinsVolume is number && data.totalCoinsVolume >= 0
+        && data.monthlyRevenueIdr is number && data.monthlyRevenueIdr >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerApplication(data, applicationId) {
+      return data.keys().hasAll([
+          'id', 'appName', 'company', 'email', 'contactPerson', 'packageName',
+          'domain', 'callbackUrl', 'requestedPlan', 'requestedRevSharePct',
+          'selectedGames', 'notes', 'status', 'submittedAt', 'reviewedAt',
+          'submittedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'appName', 'company', 'email', 'contactPerson', 'packageName',
+          'domain', 'callbackUrl', 'requestedPlan', 'requestedRevSharePct',
+          'selectedGames', 'notes', 'status', 'submittedAt', 'reviewedAt',
+          'submittedByUid', 'issuedAppId', 'issuedEmbedKey', 'issuedTenantId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == applicationId
+        && data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 100
+        && data.company is string && data.company.size() >= 2 && data.company.size() <= 140
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.contactPerson is string && data.contactPerson.size() <= 100
+        && data.packageName is string && data.packageName.size() <= 160
+        && data.domain is string && data.domain.size() <= 160
+        && data.callbackUrl is string && data.callbackUrl.size() <= 300
+        && isValidPlan(data.requestedPlan)
+        && data.requestedRevSharePct is number && data.requestedRevSharePct >= 0 && data.requestedRevSharePct <= 100
+        && isValidGameSlugList(data.selectedGames)
+        && data.notes is string && data.notes.size() <= 600
+        && data.status in ['Menunggu Review', 'Disetujui', 'Ditolak']
+        && data.submittedAt is string && data.submittedAt.size() <= 40
+        && (data.reviewedAt == null || (data.reviewedAt is string && data.reviewedAt.size() <= 40))
+        && data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128
+        && (!('issuedAppId' in data) || (data.issuedAppId is string && data.issuedAppId.size() <= 64))
+        && (!('issuedEmbedKey' in data) || (data.issuedEmbedKey is string && data.issuedEmbedKey.size() <= 64))
+        && (!('issuedTenantId' in data) || (data.issuedTenantId is string && data.issuedTenantId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalGameStats(data, gameSlug) {
+      return data.keys().hasAll([
+          'slug', 'enabled', 'totalPlays', 'avgDurationSec',
+          'totalCoinsVolume', 'conversionRatePct', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'enabled', 'totalPlays', 'avgDurationSec',
+          'totalCoinsVolume', 'conversionRatePct', 'updatedAt'
+        ])
+        && data.slug is string && data.slug == gameSlug
+        && data.slug.size() >= 2 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.enabled is bool
+        && data.totalPlays is number && data.totalPlays >= 0
+        && data.avgDurationSec is number && data.avgDurationSec >= 0
+        && data.totalCoinsVolume is number && data.totalCoinsVolume >= 0
+        && data.conversionRatePct is number && data.conversionRatePct >= 0 && data.conversionRatePct <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTenantInvoice(data, invoiceId) {
+      return data.keys().hasAll([
+          'id', 'invoiceNumber', 'tenantId', 'tenantName', 'period',
+          'plan', 'subscriptionFeeIdr', 'revShareIdr', 'totalIdr',
+          'status', 'dueDate', 'paidAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'invoiceNumber', 'tenantId', 'tenantName', 'period',
+          'plan', 'subscriptionFeeIdr', 'revShareIdr', 'totalIdr',
+          'status', 'dueDate', 'paidAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == invoiceId
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 3 && data.invoiceNumber.size() <= 64
+        && isValidId(data.tenantId)
+        && data.tenantName is string && data.tenantName.size() >= 2 && data.tenantName.size() <= 120
+        && data.period is string && data.period.size() >= 3 && data.period.size() <= 40
+        && isValidPlan(data.plan)
+        && data.subscriptionFeeIdr is number && data.subscriptionFeeIdr >= 0
+        && data.revShareIdr is number && data.revShareIdr >= 0
+        && data.totalIdr is number && data.totalIdr >= 0
+        && data.status in ['Lunas', 'Menunggu', 'Jatuh Tempo']
+        && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 20
+        && (data.paidAt == null || (data.paidAt is string && data.paidAt.size() <= 20))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminLiveEvent(data, eventId) {
+      return data.keys().hasAll([
+          'id', 'timestamp', 'tenantId', 'tenantName', 'appId',
+          'gameSlug', 'gameTitle', 'eventType', 'detail', 'valueLabel', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'timestamp', 'tenantId', 'tenantName', 'appId',
+          'gameSlug', 'gameTitle', 'eventType', 'detail', 'valueLabel', 'createdAt'
+        ])
+        && isValidEventId(data.id)
+        && data.id == eventId
+        && data.timestamp is string && data.timestamp.size() >= 4 && data.timestamp.size() <= 40
+        && data.tenantId is string && data.tenantId.size() >= 1 && data.tenantId.size() <= 128
+        && data.tenantName is string && data.tenantName.size() >= 1 && data.tenantName.size() <= 120
+        && data.appId is string && data.appId.size() >= 1 && data.appId.size() <= 64
+        && data.gameSlug is string && data.gameSlug.size() >= 1 && data.gameSlug.size() <= 64
+        && data.gameTitle is string && data.gameTitle.size() >= 1 && data.gameTitle.size() <= 100
+        && data.eventType in [
+          'GAME_STARTED',
+          'SCORE_CHANGED',
+          'GAME_OVER',
+          'BALANCE_CHANGED',
+          'AD_REQUESTED',
+          'SUBSCRIPTION_EVENT'
+        ]
+        && data.detail is string && data.detail.size() <= 240
+        && data.valueLabel is string && data.valueLabel.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================
+    // COLLECTION MATCH BLOCKS
+    // =========================================================
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming(), adminUid)
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /admin_users/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminId)
+        && isValidManagedAdminUser(incoming(), adminId)
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(adminId)
+        && isValidManagedAdminUser(incoming(), adminId)
+        && incoming().id == existing().id
+        && incoming().isOwner == existing().isOwner
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'title', 'role', 'active', 'permissions', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(adminId) && existing().isOwner == false;
+    }
+
+    match /tenants/{tenantId} {
+      allow get: if isValidId(tenantId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(tenantId)
+        && isValidTenantApp(incoming(), tenantId)
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(tenantId)
+        && isValidTenantApp(incoming(), tenantId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'company', 'appId', 'embedKey', 'packagePlan',
+          'monthlyFeeIdr', 'revSharePct', 'status', 'domain', 'packageName',
+          'callbackUrl', 'expiresAt', 'allowedGames', 'activeUsers',
+          'totalSessions', 'totalCoinsVolume', 'monthlyRevenueIdr', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(tenantId);
+    }
+
+    match /partner_applications/{applicationId} {
+      allow get: if isValidId(applicationId)
+        && (isAdmin() || (isVerifiedUser() && existing().submittedByUid == request.auth.uid));
+      allow list: if isAdmin()
+        || (isVerifiedUser() && existing().submittedByUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(applicationId)
+        && isValidPartnerApplication(incoming(), applicationId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().submittedByUid == request.auth.uid
+            && incoming().status == 'Menunggu Review'
+            && incoming().reviewedAt == null
+            && !('issuedAppId' in incoming())
+            && !('issuedEmbedKey' in incoming())
+            && !('issuedTenantId' in incoming())
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(applicationId)
+        && isValidPartnerApplication(incoming(), applicationId)
+        && incoming().id == existing().id
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'reviewedAt', 'issuedAppId', 'issuedEmbedKey', 'issuedTenantId', 'notes', 'updatedAt'
+          ]))
+          || (
+            existing().submittedByUid == request.auth.uid
+            && existing().status == 'Menunggu Review'
+            && incoming().status == 'Menunggu Review'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'notes', 'callbackUrl', 'domain', 'selectedGames', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(applicationId);
+    }
+
+    match /games/{gameSlug} {
+      allow get: if isValidId(gameSlug)
+        && (isAdmin() || (isVerifiedUser() && existing().enabled == true));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().enabled == true);
+      allow create: if isAdmin()
+        && isValidId(gameSlug)
+        && isValidGlobalGameStats(incoming(), gameSlug)
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(gameSlug)
+        && isValidGlobalGameStats(incoming(), gameSlug)
+        && incoming().slug == existing().slug
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'totalPlays', 'avgDurationSec', 'totalCoinsVolume', 'conversionRatePct', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(gameSlug);
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(invoiceId)
+        && isValidTenantInvoice(incoming(), invoiceId)
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/tenants/$(incoming().tenantId));
+      allow update: if isAdmin()
+        && isValidId(invoiceId)
+        && isValidTenantInvoice(incoming(), invoiceId)
+        && incoming().id == existing().id
+        && incoming().tenantId == existing().tenantId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'paidAt', 'subscriptionFeeIdr', 'revShareIdr', 'totalIdr', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidEventId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidEventId(eventId)
+        && isValidAdminLiveEvent(incoming(), eventId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidEventId(eventId);
+    }
+  }
+}
